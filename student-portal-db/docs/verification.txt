@@ -1,0 +1,61 @@
+BEGIN
+DO
+ROLLBACK
+                                     result                                      
+---------------------------------------------------------------------------------
+ PASS Academic: seed, profile, missing ID, validation, FK, uniqueness, timestamp
+(1 row)
+
+ count 
+-------
+     1
+(1 row)
+
+PASS academic application role: authenticates and cannot UPDATE/CREATE
+BEGIN
+DO
+ROLLBACK
+                                        result                                        
+--------------------------------------------------------------------------------------
+ PASS Finance: seed, totals, empty list, constraints, FK, uniqueness, derived balance
+(1 row)
+
+ count 
+-------
+     2
+(1 row)
+
+PASS finance application role: authenticates and cannot UPDATE/CREATE
+PASS seed student IDs match Academic
+BEGIN
+DO
+ROLLBACK
+                                     result                                      
+---------------------------------------------------------------------------------
+ PASS Academic: seed, profile, missing ID, validation, FK, uniqueness, timestamp
+(1 row)
+
+ count 
+-------
+     1
+(1 row)
+
+PASS academic application role: authenticates and cannot UPDATE/CREATE
+BEGIN
+DO
+ROLLBACK
+                                        result                                        
+--------------------------------------------------------------------------------------
+ PASS Finance: seed, totals, empty list, constraints, FK, uniqueness, derived balance
+(1 row)
+
+ count 
+-------
+     2
+(1 row)
+
+PASS finance application role: authenticates and cannot UPDATE/CREATE
+PASS seed student IDs match Academic
+PASS expanded dataset: 500 students, 15 classes, 599 tuition fees, 450 students with fees, 50 without fees.
+PASS repeated seed: counts unchanged; original demo cases preserved.
+Online: seed files prepared, not applied (no online connection supplied).

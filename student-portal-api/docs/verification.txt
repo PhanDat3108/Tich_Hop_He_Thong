@@ -1,0 +1,12 @@
+Unit tests: 10/10 passed
+PostgreSQL integration tests: 3/3 passed
+Missing remote config: command exits nonzero, no fallback
+PASS 3001/ready: HTTP 200
+PASS 3002/ready: HTTP 200
+PASS 3001/api/students/SV001: HTTP 200
+PASS 3001/api/students/SV500: HTTP 200
+PASS 3001/api/students/SV999: HTTP 404
+PASS 3001/api/students/abc!: HTTP 400
+PASS 3002/api/students/SV001/tuition: HTTP 200
+PASS 3002/api/students/SV005/tuition: HTTP 200
+Online deployment: not performed; hosting/database connection not supplied.
