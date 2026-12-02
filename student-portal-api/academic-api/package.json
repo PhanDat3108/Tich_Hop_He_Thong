@@ -1,0 +1,13 @@
+{
+  "name": "academic-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:local": "node src/server.js local",
+    "dev:remote-db": "node src/server.js remote-db",
+    "start:local": "node src/server.js local",
+    "start": "node src/server.js deploy",
+    "watch:local": "node --watch src/server.js local"
+  }
+}

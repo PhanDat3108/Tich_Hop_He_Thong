@@ -1,0 +1,21 @@
+{
+  "name": "student-portal-source-apis",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "workspaces": [
+    "academic-api",
+    "finance-api"
+  ],
+  "scripts": {
+    "test": "node --test tests/unit.test.js",
+    "test:integration": "node --test tests/integration.test.js",
+    "setup:local": "node scripts/setup-local.js"
+  },
+  "dependencies": {
+    "express": "^5.0.0",
+    "pg": "^8.0.0"
+  }
+}

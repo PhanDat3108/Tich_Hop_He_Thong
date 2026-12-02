@@ -1,0 +1,168 @@
+{
+  "info": {
+    "name": "SV3 Academic & Finance",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "academic_url",
+      "value": "http://127.0.0.1:3001"
+    },
+    {
+      "key": "finance_url",
+      "value": "http://127.0.0.1:3002"
+    }
+  ],
+  "item": [
+    {
+      "name": "Academic valid",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{academic_url}}/api/students/SV001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Academic invalid",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{academic_url}}/api/students/abc!"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Academic missing",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{academic_url}}/api/students/SV999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finance partial",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{finance_url}}/api/students/SV001/tuition"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();",
+              "pm.test('Debt 5 million',()=>pm.expect(body.total_remaining).to.eql(5000000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finance paid",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{finance_url}}/api/students/SV002/tuition"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();",
+              "pm.test('Fully paid',()=>pm.expect(body.total_remaining).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finance empty",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{finance_url}}/api/students/SV005/tuition"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();",
+              "pm.test('Empty fees',()=>{pm.expect(body.items).to.eql([]);pm.expect(body.total_remaining).to.eql(0);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finance invalid",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{finance_url}}/api/students/abc!/tuition"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+              "pm.test('Request ID',()=>pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string'));",
+              "const body=pm.response.json();"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
