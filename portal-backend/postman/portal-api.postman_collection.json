@@ -1,0 +1,184 @@
+{
+  "info": {
+    "name": "SV1 Portal Backend API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "portal_url",
+      "value": "http://127.0.0.1:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Portal Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{portal_url}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Portal Ready",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{portal_url}}/ready"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Both dependencies ready', () => {",
+              "  pm.expect(body.dependencies.academic).to.eql('ready');",
+              "  pm.expect(body.dependencies.finance).to.eql('ready');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overview SV001 (partial tuition)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{portal_url}}/api/student-overview/SV001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Complete status & 5M debt', () => {",
+              "  pm.expect(body.status).to.eql('complete');",
+              "  pm.expect(body.student.full_name).to.eql('Nguyễn Văn An');",
+              "  pm.expect(body.finance.total_remaining).to.eql(5000000);",
+              "  pm.expect(body.errors).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overview SV002 (fully paid)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{portal_url}}/api/student-overview/SV002"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Paid with items', () => {",
+              "  pm.expect(body.status).to.eql('complete');",
+              "  pm.expect(body.finance.items.length).to.be.above(0);",
+              "  pm.expect(body.finance.total_remaining).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overview SV005 (no tuition items)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{portal_url}}/api/student-overview/SV005"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Empty items complete', () => {",
+              "  pm.expect(body.status).to.eql('complete');",
+              "  pm.expect(body.finance.items).to.eql([]);",
+              "  pm.expect(body.finance.total_remaining).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overview SV999 (not found)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{portal_url}}/api/student-overview/SV999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('STUDENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('STUDENT_NOT_FOUND'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overview abc! (invalid student ID)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{portal_url}}/api/student-overview/abc!"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('INVALID_STUDENT_ID', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_STUDENT_ID'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

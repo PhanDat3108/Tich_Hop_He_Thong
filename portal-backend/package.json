@@ -1,0 +1,22 @@
+{
+  "name": "student-portal-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SV1 Portal Backend — aggregates Academic API and Finance API sequentially for Student Portal",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "setup:local": "node scripts/setup-local.js",
+    "dev:local": "node src/server.js local",
+    "watch:local": "node --watch src/server.js local",
+    "dev:remote": "node src/server.js remote",
+    "start": "node src/server.js deploy",
+    "test": "node --test tests/unit.test.js",
+    "test:integration": "node --test tests/integration.test.js"
+  },
+  "dependencies": {
+    "express": "^5.0.0"
+  }
+}
