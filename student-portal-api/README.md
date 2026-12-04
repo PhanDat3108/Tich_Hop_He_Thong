@@ -48,7 +48,7 @@ Chuyển môi trường: Ctrl+C dừng API rồi chạy lệnh mới. Cổng 300
 
 ## Deploy API thật
 
-Deploy từ ROOT repository (có shared, cả hai workspace và package-lock), không upload riêng một thư mục API.
+Đặt root directory của mỗi dịch vụ trên hosting là `student-portal-api/`, nơi chứa shared, cả hai workspace và package-lock.
 
 - Build/install: npm ci --omit=dev
 - Start Academic: npm start --workspace academic-api
@@ -80,7 +80,7 @@ Lỗi: {request_id, error: {code, message}}. Thành công giữ JSON ở trên, 
 
 Tiền được kiểm tra và chuyển từ NUMERIC chuỗi sang JavaScript safe integer. Truy vấn dùng $1. Finance lấy items/tổng trong cùng statement. Timezone database session là Asia/Ho_Chi_Minh.
 
-Giới hạn: timeout truy vấn do PostgreSQL statement_timeout (mặc định 3 giây); timeout lấy kết nối 3 giây. Không cam kết deadline HTTP tuyệt đối trong mọi tình huống mạng; Portal vẫn phải có timeout nguồn riêng.
+`DB_CONNECT_TIMEOUT_MS` giới hạn thời gian lấy kết nối. `DB_QUERY_TIMEOUT_MS` giới hạn cả thời gian PostgreSQL thực thi lệnh và thời gian API chờ phản hồi sau khi gửi truy vấn. Hai biến mặc định là 3 giây. Nếu mất phản hồi, API trả HTTP 503 với mã `DATABASE_TIMEOUT` và pool loại bỏ kết nối lỗi. Portal có timeout HTTP riêng cho mỗi nguồn.
 
 ## Kiểm thử và bàn giao
 

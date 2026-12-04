@@ -28,10 +28,14 @@ export function loadConfig(service, mode, directory) {
     ssl = { rejectUnauthorized: true };
     if (env.DB_SSL_CA_FILE) ssl.ca = readFileSync(env.DB_SSL_CA_FILE, 'utf8');
   }
+  const queryTimeoutMs = integer('DB_QUERY_TIMEOUT_MS', 3000, 100, 30000);
   return { service, mode, host: env.HOST || (mode === 'deploy' ? '0.0.0.0' : '127.0.0.1'),
     port: integer('PORT', service === 'academic' ? 3001 : 3002, 1, 65535),
     database: url.pathname.slice(1), pool: { connectionString: env.DATABASE_URL, ssl,
       max: integer('DB_POOL_MAX', 5, 1, 50), connectionTimeoutMillis: integer('DB_CONNECT_TIMEOUT_MS', 3000, 100, 30000),
-      statement_timeout: integer('DB_QUERY_TIMEOUT_MS', 3000, 100, 30000),
+      statement_timeout: queryTimeoutMs,
+      // Bound the client wait even when PostgreSQL's response cannot reach the API.
+      // pool.query releases the connection with the error, discarding it from the pool.
+      query_timeout: queryTimeoutMs,
       idleTimeoutMillis: 10000, options: '-c timezone=Asia/Ho_Chi_Minh' } };
 }

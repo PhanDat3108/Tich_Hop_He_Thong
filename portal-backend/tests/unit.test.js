@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPortalApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { createCircuitBreaker } from '../src/circuit-breaker.js';
 
 const SAMPLE_STUDENT = {
   student_id: 'SV001',
@@ -304,6 +305,48 @@ test('Finance invalid payload returns 200 partial with UPSTREAM_INVALID_RESPONSE
   assert.equal(body.errors[0].code, 'UPSTREAM_INVALID_RESPONSE');
 });
 
+test('inconsistent tuition statements preserve the profile and report invalid Finance data', async (t) => {
+  let finance;
+  const academicApiUrl = await startMockServer(t, (_req, res) => sendJson(res, 200, SAMPLE_STUDENT));
+  const financeApiUrl = await startMockServer(t, (_req, res) => sendJson(res, 200, finance));
+  const portal = await startPortal(t, { academicApiUrl, financeApiUrl });
+  const url = portal + '/api/student-overview/SV001';
+  const item = SAMPLE_FINANCE.items[0];
+  const changedItem = (changes) => ({ items: [{ ...item, ...changes }] });
+  const invalid = {
+    'item debt omitted from total': { total_remaining: 0 },
+    'empty list with positive total': { items: [] },
+    'wrong statement currency': { currency: 'USD' },
+    'wrong item currency': changedItem({ currency: 'USD' }),
+    'paid more than due': changedItem({ amount_paid: 9000000 }),
+    'item balance differs from due minus paid': { ...changedItem({ remaining: 0 }), total_remaining: 0 },
+    'unknown payment status': changedItem({ payment_status: 'pending' }),
+    'paid status despite remaining balance': changedItem({ payment_status: 'paid' }),
+    'invalid calendar date': changedItem({ due_date: '2026-02-29' }),
+    'invalid date format': changedItem({ due_date: '15/12/2026' }),
+  };
+  for (const [name, changes] of Object.entries(invalid)) {
+    await t.test(name, async () => {
+      finance = { ...SAMPLE_FINANCE, ...changes };
+      const response = await fetch(url);
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.status, 'partial');
+      assert.deepEqual(body.student, SAMPLE_STUDENT);
+      assert.equal(body.finance, null);
+      assert.equal(body.errors[0].source, 'finance');
+      assert.equal(body.errors[0].code, 'UPSTREAM_INVALID_RESPONSE');
+    });
+  }
+  const paid = { ...item, amount_paid: item.amount_due, remaining: 0, payment_status: 'paid' };
+  const unpaid = { ...item, tuition_id: 'HP002', amount_paid: 0, remaining: item.amount_due,
+    payment_status: 'unpaid', due_date: '2028-02-29' };
+  finance = { ...SAMPLE_FINANCE, items: [paid, unpaid], total_remaining: unpaid.remaining };
+  const body = await (await fetch(url)).json();
+  assert.equal(body.status, 'complete');
+  assert.deepEqual(body.finance, finance);
+});
+
 test('health, ready, CORS preflight, and 404 route handling', async (t) => {
   let financeReady = true;
   const academicApiUrl = await startMockServer(t, (req, res) => {
@@ -359,6 +402,111 @@ test('health, ready, CORS preflight, and 404 route handling', async (t) => {
   assert.equal((await notFound.json()).error.code, 'ROUTE_NOT_FOUND');
 });
 
+test('Finance outage: skip calls during cooldown, admit one probe, reopen on failure and recover', { timeout: 10000 }, async (t) => {
+  let time = 0;
+  let financeCalls = 0;
+  let academicCalls = 0;
+  let recover = false;
+  const probeEntered = Promise.withResolvers();
+  const probeResponse = Promise.withResolvers();
+  const academicApiUrl = await startMockServer(t, (_req, res) => {
+    academicCalls++;
+    sendJson(res, 200, SAMPLE_STUDENT);
+  });
+  const financeApiUrl = await startMockServer(t, async (_req, res) => {
+    financeCalls++;
+    if (financeCalls === 3) {
+      probeEntered.resolve();
+      await probeResponse.promise;
+    }
+    if (recover) return sendJson(res, 200, SAMPLE_FINANCE);
+    res.writeHead(503).end('unavailable');
+  });
+  const portal = await startPortal(t, { academicApiUrl, financeApiUrl, now: () => time,
+    circuitFailureThreshold: 2, circuitCooldownMs: 100, financeTimeoutMs: 2000 });
+  const lookup = async () => (await fetch(portal + '/api/student-overview/SV001')).json();
+  async function expectPartial() {
+    const body = await lookup();
+    assert.equal(body.status, 'partial');
+    assert.deepEqual(body.student, SAMPLE_STUDENT);
+    assert.equal(body.finance, null);
+    assert.equal(body.errors[0].code, 'UPSTREAM_UNAVAILABLE');
+  }
+  await expectPartial();
+  await expectPartial();
+  time = 99;
+  await expectPartial();
+  assert.equal(financeCalls, 2);
+  assert.equal(academicCalls, 3);
+  time = 100;
+  const probe = expectPartial();
+  try {
+    await probeEntered.promise;
+    await Promise.all([expectPartial(), expectPartial()]);
+    assert.equal(financeCalls, 3);
+  } finally {
+    probeResponse.resolve();
+    await probe;
+  }
+  recover = true;
+  time = 199;
+  await expectPartial();
+  assert.equal(financeCalls, 3);
+  time = 200;
+  assert.equal((await lookup()).status, 'complete');
+  assert.equal((await lookup()).status, 'complete');
+  assert.equal(financeCalls, 5);
+});
+
+test('Academic 404 resets consecutive failures; open Academic circuit stops before Finance', async (t) => {
+  let academicCalls = 0;
+  let financeCalls = 0;
+  let time = 0;
+  let response = 429;
+  const academicApiUrl = await startMockServer(t, (_req, res) => {
+    academicCalls++;
+    if (response === 404) return sendJson(res, 404, { error: { code: 'STUDENT_NOT_FOUND' } });
+    sendJson(res, response, response === 200 ? SAMPLE_STUDENT : {});
+  });
+  const financeApiUrl = await startMockServer(t, (_req, res) => {
+    financeCalls++;
+    sendJson(res, 200, SAMPLE_FINANCE);
+  });
+  const portal = await startPortal(t, { academicApiUrl, financeApiUrl, now: () => time,
+    circuitFailureThreshold: 2, circuitCooldownMs: 100 });
+  const lookup = () => fetch(portal + '/api/student-overview/SV001');
+  assert.equal((await lookup()).status, 503);
+  response = 404;
+  assert.equal((await lookup()).status, 404);
+  response = 503;
+  assert.equal((await lookup()).status, 503);
+  assert.equal((await lookup()).status, 503);
+  response = 200;
+  const blocked = await lookup();
+  assert.equal(blocked.status, 503);
+  assert.equal((await blocked.json()).error.source, 'academic');
+  assert.equal(academicCalls, 4);
+  assert.equal(financeCalls, 0);
+  time = 100;
+  assert.equal((await (await lookup()).json()).status, 'complete');
+  assert.equal(financeCalls, 1);
+});
+
+test('late failures from before an outage cannot reopen a recovered circuit', async () => {
+  let time = 0;
+  const states = [];
+  const run = createCircuitBreaker({ failureThreshold: 1, cooldownMs: 100, now: () => time,
+    onStateChange: (state) => states.push(state) });
+  const stale = Promise.withResolvers();
+  const pending = run(() => stale.promise);
+  await run(() => ({ ok: false, kind: 'timeout' }));
+  time = 100;
+  await run(() => ({ ok: true, status: 200 }));
+  stale.resolve({ ok: false, kind: 'network' });
+  await pending;
+  assert.deepEqual(states, ['open', 'half-open', 'closed']);
+});
+
 test('config loader validates modes, URLs, placeholders, and timeouts', () => {
   const dir = mkdtempSync(join(tmpdir(), 'portal-backend-test-'));
   mkdirSync(join(dir, 'config'));
@@ -378,6 +526,18 @@ test('config loader validates modes, URLs, placeholders, and timeouts', () => {
     assert.equal(cfg.financeApiUrl, 'http://127.0.0.1:3002');
     assert.equal(cfg.academicTimeoutMs, 2500);
     assert.equal(cfg.financeTimeoutMs, 3500);
+    assert.equal(cfg.circuitFailureThreshold, 3);
+    assert.equal(cfg.circuitCooldownMs, 10000);
+    const withCircuit = 'ACADEMIC_API_URL=http://localhost:3001\nFINANCE_API_URL=http://localhost:3002\n';
+    const configPath = join(dir, 'config/.env.local');
+    writeFileSync(configPath, withCircuit + 'CIRCUIT_FAILURE_THRESHOLD=2\nCIRCUIT_COOLDOWN_MS=250\n');
+    const tuned = loadConfig('local', dirUrl);
+    assert.equal(tuned.circuitFailureThreshold, 2);
+    assert.equal(tuned.circuitCooldownMs, 250);
+    for (const invalid of ['CIRCUIT_FAILURE_THRESHOLD=0', 'CIRCUIT_COOLDOWN_MS=-1']) {
+      writeFileSync(configPath, withCircuit + invalid);
+      assert.throws(() => loadConfig('local', dirUrl), /Invalid CIRCUIT_/);
+    }
 
     writeFileSync(
       join(dir, 'config/.env.remote'),

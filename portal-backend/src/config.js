@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
+import { DEFAULT_FAILURE_THRESHOLD, DEFAULT_COOLDOWN_MS } from './circuit-breaker.js';
 
 function parseHttpUrl(raw, name) {
   if (!raw || raw.includes('REPLACE')) {
@@ -66,6 +67,8 @@ export function loadConfig(mode, directory = new URL('../', import.meta.url)) {
     financeApiUrl,
     academicTimeoutMs: parseInteger(env, 'ACADEMIC_TIMEOUT_MS', defaultTimeout, 100, 30000),
     financeTimeoutMs: parseInteger(env, 'FINANCE_TIMEOUT_MS', defaultTimeout, 100, 30000),
+    circuitFailureThreshold: parseInteger(env, 'CIRCUIT_FAILURE_THRESHOLD', DEFAULT_FAILURE_THRESHOLD, 1, 100),
+    circuitCooldownMs: parseInteger(env, 'CIRCUIT_COOLDOWN_MS', DEFAULT_COOLDOWN_MS, 100, 300000),
     corsAllowedOrigins: parseCorsOrigins(env.CORS_ALLOWED_ORIGINS),
   };
 }

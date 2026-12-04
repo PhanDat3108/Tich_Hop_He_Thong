@@ -37,9 +37,15 @@ npm run dev:local
 | `FINANCE_API_URL` | `http://127.0.0.1:3002` | Base URL của Finance API |
 | `ACADEMIC_TIMEOUT_MS` | `4000` | Timeout HTTP gọi Academic (ms) |
 | `FINANCE_TIMEOUT_MS` | `4000` | Timeout HTTP gọi Finance (ms) |
+| `CIRCUIT_FAILURE_THRESHOLD` | `3` | Số lần lỗi khả dụng liên tiếp của cùng một nguồn trước khi ngắt (1–100) |
+| `CIRCUIT_COOLDOWN_MS` | `10000` | Thời gian tạm ngắt trước lần thử tiếp theo (100–300000 ms) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Danh sách origin frontend được phép (phân cách bằng dấu phẩy) |
 
 ## Hợp đồng API (bàn giao cho SV2)
+
+Portal duy trì một circuit breaker cho Academic và một cho Finance trong bộ nhớ của mỗi tiến trình. Khi tra cứu gặp lỗi kết nối, timeout, HTTP 429 hoặc 5xx liên tiếp đến ngưỡng, Portal tạm ngắt các lượt gọi nguồn đó. Một phản hồi như 404 sinh viên không tồn tại hoặc 200 với dữ liệu học phí sai chứng tỏ nguồn vẫn đáp ứng và đặt lại bộ đếm. Portal tiếp tục báo lỗi dữ liệu của chính hồ sơ đó.
+
+Khi breaker Academic mở, tra cứu trả HTTP 503 với `UPSTREAM_UNAVAILABLE`. Khi breaker Finance mở, Portal trả HTTP 200 với hồ sơ, `status: "partial"`, `finance: null` và `UPSTREAM_UNAVAILABLE`. Sau thời gian tạm ngắt, chỉ một lượt tra cứu được phép thử nguồn. Nguồn đáp ứng thì Portal cho gọi bình thường, còn lỗi khả dụng thì bắt đầu một khoảng tạm ngắt mới. Log `event: "circuit_breaker"` ghi tên nguồn và mỗi lần chuyển trạng thái `open`, `half-open`, `closed`. Khởi động lại Portal sẽ đặt lại hai breaker.
 
 ### 1. Health & Readiness
 
@@ -47,6 +53,8 @@ npm run dev:local
 - `GET /ready` → kiểm tra `/ready` của cả Academic và Finance:
   - `200`: `{ "status": "ready", "service": "portal-api", "dependencies": { "academic": "ready", "finance": "ready" } }`
   - `503`: trả `status: "degraded"` và trạng thái từng dịch vụ nguồn.
+
+Các probe `/ready` kiểm tra trực tiếp hai nguồn, độc lập với breaker của luồng tra cứu. Vì vậy nguồn có thể đã sẵn sàng trong khi lượt tra cứu vẫn đang chờ hết thời gian tạm ngắt.
 
 ### 2. Tổng hợp hồ sơ & học phí sinh viên
 
@@ -102,6 +110,8 @@ Academic thành công nhưng Finance tắt / lỗi DB / quá thời gian / trả
 
 Mã lỗi trong `errors` của Finance: `UPSTREAM_UNAVAILABLE`, `UPSTREAM_TIMEOUT`, `UPSTREAM_INVALID_RESPONSE`.
 
+Portal kiểm tra dữ liệu tra cứu trước khi trả `complete`. Tiền phải là số nguyên VND, số còn lại của từng khoản phải bằng số phải thu trừ số đã đóng, và tổng phải khớp các khoản. Ngày đến hạn phải là ngày hợp lệ dạng `YYYY-MM-DD`. Trạng thái `paid`, `partial` hoặc `unpaid` phải khớp số đã đóng. Nếu dữ liệu mâu thuẫn, Portal giữ hồ sơ và trả `partial` với lỗi `UPSTREAM_INVALID_RESPONSE`.
+
 #### Các mã lỗi dừng sớm (không gọi Finance)
 
 | HTTP | `error.code` | Tình huống |
@@ -122,3 +132,7 @@ npm run test:integration  # Integration tests (gọi thật Academic :3001 + Fin
 ```
 
 Import Postman Collection tại `postman/portal-api.postman_collection.json` để kiểm thử thủ công hoặc chạy Collection Runner.
+
+Để kiểm tra TC09 và TC10 trên bộ demo local, khởi động hai API nguồn và hai database bằng cấu hình local của cùng project. Tại `portal-backend/`, chạy `npm run test:db-recovery`. Lệnh này mở Portal trên cổng tạm, **dừng rồi bật lại container `finance-db`** của Compose trong `student-portal-db/` và kiểm tra kết quả trước, trong và sau khi mất kết nối. Chạy riêng khi có thể tạm ngắt Finance DB.
+
+Bài kiểm tra này dùng ngưỡng 2 lần lỗi và thời gian ngắt 2 giây. Nó đếm lượt HTTP thật để kiểm tra Portal bỏ qua Finance khi breaker mở, rồi lấy lại học phí khi Finance phục hồi.
