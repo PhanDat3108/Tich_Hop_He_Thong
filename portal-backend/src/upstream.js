@@ -18,6 +18,19 @@ export function isValidStudentPayload(data, expectedStudentId) {
   );
 }
 
+function isCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  // Date can normalize an impossible day (such as February 30) into the next month.
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function paymentStatus(amountDue, amountPaid) {
+  if (amountPaid === 0) return 'unpaid';
+  if (amountPaid === amountDue) return 'paid';
+  return 'partial';
+}
+
 export function isValidTuitionItem(item) {
   return (
     isPlainObject(item) &&
@@ -27,12 +40,13 @@ export function isValidTuitionItem(item) {
     typeof item.fee_code === 'string' &&
     typeof item.description === 'string' &&
     isNonNegativeSafeInt(item.amount_due) &&
+    item.amount_due > 0 &&
     isNonNegativeSafeInt(item.amount_paid) &&
-    isNonNegativeSafeInt(item.remaining) &&
-    typeof item.currency === 'string' &&
-    item.currency.length > 0 &&
-    typeof item.due_date === 'string' &&
-    typeof item.payment_status === 'string' &&
+    item.amount_paid <= item.amount_due &&
+    item.remaining === item.amount_due - item.amount_paid &&
+    item.currency === 'VND' &&
+    isCalendarDate(item.due_date) &&
+    item.payment_status === paymentStatus(item.amount_due, item.amount_paid) &&
     typeof item.is_overdue === 'boolean'
   );
 }
@@ -41,11 +55,11 @@ export function isValidFinancePayload(data, expectedStudentId) {
   return (
     isPlainObject(data) &&
     data.student_id === expectedStudentId &&
-    typeof data.currency === 'string' &&
-    data.currency.length > 0 &&
+    data.currency === 'VND' &&
+    isNonNegativeSafeInt(data.total_remaining) &&
     Array.isArray(data.items) &&
     data.items.every(isValidTuitionItem) &&
-    isNonNegativeSafeInt(data.total_remaining)
+    data.total_remaining === data.items.reduce((sum, item) => sum + item.remaining, 0)
   );
 }
 
@@ -81,6 +95,10 @@ async function fetchJson(url, { timeoutMs, requestId, fetchImpl = fetch }) {
   try {
     data = JSON.parse(text);
   } catch {
+    // Proxies can return a plain-text overload or gateway error.
+    if (response.status === 429 || response.status >= 500) {
+      return { ok: true, status: response.status, data: null };
+    }
     return { ok: false, kind: 'invalid_json', status: response.status };
   }
 
@@ -93,9 +111,10 @@ export async function fetchAcademicStudent({
   timeoutMs,
   requestId,
   fetchImpl = fetch,
+  breaker = (call) => call(),
 }) {
   const url = `${baseUrl}/api/students/${encodeURIComponent(studentId)}`;
-  const res = await fetchJson(url, { timeoutMs, requestId, fetchImpl });
+  const res = await breaker(() => fetchJson(url, { timeoutMs, requestId, fetchImpl }));
 
   if (!res.ok) {
     if (res.kind === 'timeout') {
@@ -106,7 +125,7 @@ export async function fetchAcademicStudent({
         message: 'Dịch vụ hồ sơ sinh viên phản hồi quá thời gian cho phép',
       };
     }
-    if (res.kind === 'network') {
+    if (res.kind === 'network' || res.kind === 'circuit_open') {
       return {
         ok: false,
         httpStatus: 503,
@@ -163,7 +182,7 @@ export async function fetchAcademicStudent({
     };
   }
 
-  if (res.status >= 500) {
+  if (res.status === 429 || res.status >= 500) {
     return {
       ok: false,
       httpStatus: 503,
@@ -186,9 +205,10 @@ export async function fetchFinanceTuition({
   timeoutMs,
   requestId,
   fetchImpl = fetch,
+  breaker = (call) => call(),
 }) {
   const url = `${baseUrl}/api/students/${encodeURIComponent(studentId)}/tuition`;
-  const res = await fetchJson(url, { timeoutMs, requestId, fetchImpl });
+  const res = await breaker(() => fetchJson(url, { timeoutMs, requestId, fetchImpl }));
 
   if (!res.ok) {
     if (res.kind === 'timeout') {
@@ -201,7 +221,7 @@ export async function fetchFinanceTuition({
         },
       };
     }
-    if (res.kind === 'network') {
+    if (res.kind === 'network' || res.kind === 'circuit_open') {
       return {
         ok: false,
         error: {
@@ -246,7 +266,7 @@ export async function fetchFinanceTuition({
     };
   }
 
-  if (res.status >= 500) {
+  if (res.status === 429 || res.status >= 500) {
     return {
       ok: false,
       error: {

@@ -7,16 +7,18 @@ Bài tập lớn chủ đề 4: tích hợp ứng dụng qua REST API và Portal
 - PostgreSQL: Academic và Finance độc lập; 500 sinh viên, 599 khoản học phí giả lập.
 - Academic API và Finance API: Node.js/Express, truy vấn có tham số, tài khoản chỉ đọc, kiểm tra đầu vào, lỗi database và request ID.
 - Cấu hình local/remote database, kiểm thử tự động và Postman Collection.
-- Chưa có Portal backend tổng hợp, React frontend hoặc deployment online.
+- Portal backend tổng hợp hồ sơ và học phí qua HTTP. Các API phục vụ tra cứu dữ liệu mẫu ở chế độ chỉ đọc.
+- Giao diện React và môi trường online chưa được bàn giao.
 
 ## Cấu trúc
 
 ```text
 student-portal-db/       Schema, seed, Docker Compose, script và kiểm thử SQL
 student-portal-api/      Academic API, Finance API, shared code, tests, Postman
+portal-backend/          Portal API tổng hợp, tests và Postman
 ```
 
-Giữ hai thư mục cạnh nhau vì script setup API đọc cấu hình database từ thư mục bên cạnh. Có thể bổ sung `portal-backend/`, `portal-web/`, `docs/` khi các thành viên triển khai.
+Giữ các thư mục cạnh nhau vì script setup API đọc cấu hình từ `student-portal-db/`.
 
 ## Cài đặt lần đầu
 
@@ -46,6 +48,17 @@ npm run dev:local --workspace finance-api
 
 Thử Academic tại `http://127.0.0.1:3001/api/students/SV001` và Finance tại `http://127.0.0.1:3002/api/students/SV001/tuition`. Cổng database là 55431/55432. Database giữ dữ liệu trong Docker volumes, không nằm trong Git.
 
+Mở terminal thứ ba ở thư mục gốc để chạy Portal:
+
+```bash
+cd portal-backend
+npm ci
+npm run setup:local
+npm run dev:local
+```
+
+Tra cứu tại `http://127.0.0.1:3000/api/student-overview/SV001`. Hai nguồn được gọi tuần tự, mặc định tối đa 4 giây cho mỗi nguồn. Frontend nên chờ lâu hơn tổng hai timeout, ví dụ 10 giây với cấu hình mặc định.
+
 Các lần sau khởi động database bằng `docker compose up -d --wait` trong `student-portal-db`, rồi chạy API. Ctrl+C để dừng từng API; `docker compose stop` dừng database nhưng giữ dữ liệu.
 
 ## Kiểm thử
@@ -58,6 +71,8 @@ npm run test:integration
 ```
 
 Integration tests cần database local và bộ seed mặc định. Dùng Postman Collection trong `student-portal-api/postman/` để kiểm tra thủ công hoặc chạy collection.
+
+Chạy cùng hai lệnh trong `portal-backend/` để kiểm thử Portal. Bộ integration của Portal cần cả hai API nguồn đang chạy.
 
 ## Local và online
 

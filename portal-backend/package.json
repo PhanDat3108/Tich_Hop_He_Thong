@@ -14,7 +14,8 @@
     "dev:remote": "node src/server.js remote",
     "start": "node src/server.js deploy",
     "test": "node --test tests/unit.test.js",
-    "test:integration": "node --test tests/integration.test.js"
+    "test:integration": "node --test tests/integration.test.js",
+    "test:db-recovery": "node scripts/check-finance-recovery.js"
   },
   "dependencies": {
     "express": "^5.0.0"

@@ -1,5 +1,6 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
+import { createCircuitBreaker, DEFAULT_FAILURE_THRESHOLD, DEFAULT_COOLDOWN_MS } from './circuit-breaker.js';
 import {
   checkUpstreamReady,
   fetchAcademicStudent,
@@ -14,6 +15,9 @@ export function createPortalApp({
   financeApiUrl,
   academicTimeoutMs = 4000,
   financeTimeoutMs = 4000,
+  circuitFailureThreshold = DEFAULT_FAILURE_THRESHOLD,
+  circuitCooldownMs = DEFAULT_COOLDOWN_MS,
+  now = () => performance.now(),
   corsAllowedOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'],
   fetchImpl = fetch,
   logger = console.log,
@@ -23,6 +27,16 @@ export function createPortalApp({
   app.set('etag', false);
 
   const allowedOrigins = new Set(corsAllowedOrigins);
+  function breakerFor(source) {
+    return createCircuitBreaker({
+      failureThreshold: circuitFailureThreshold,
+      cooldownMs: circuitCooldownMs,
+      now,
+      onStateChange: (state) => logger(JSON.stringify({ service: 'portal', event: 'circuit_breaker', source, state })),
+    });
+  }
+  const academicBreaker = breakerFor('academic');
+  const financeBreaker = breakerFor('finance');
 
   app.use((req, res, next) => {
     const incoming = req.get('X-Request-ID');
@@ -113,6 +127,7 @@ export function createPortalApp({
 
     // Sequential orchestration step 1: Academic API (authoritative for student existence)
     const academicResult = await fetchAcademicStudent({
+      breaker: academicBreaker,
       baseUrl: academicApiUrl,
       studentId,
       timeoutMs: academicTimeoutMs,
@@ -136,6 +151,7 @@ export function createPortalApp({
 
     // Sequential orchestration step 2: Finance API
     const financeResult = await fetchFinanceTuition({
+      breaker: financeBreaker,
       baseUrl: financeApiUrl,
       studentId,
       timeoutMs: financeTimeoutMs,
