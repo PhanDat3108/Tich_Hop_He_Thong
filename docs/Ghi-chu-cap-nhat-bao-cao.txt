@@ -1,0 +1,63 @@
+GHI CHÚ CẬP NHẬT BÁO CÁO NHÓM — 06/12/2026
+
+Đối chiếu bản Bao-cao-nhom-Chu-de-4-REST-API-Portal (1).docx.
+Chốt mã commit main sau khi nhận bản sửa SV1/SV2/SV3 và dùng mã đó trong mục 4.2.
+
+1. Bảng 2, Bảng 16 và mục 4.2
+Bản sửa backend đã kiểm thử gồm 32/32 unit Portal, 2/2 integration Portal,
+11/11 unit API nguồn, 4/4 integration API nguồn.
+Số 27/27 và 10/10 thuộc bản main cũ ffd02cb.
+Hai collection trên bản main cũ đã chạy lại đạt 14 request, 31 bài kiểm tra.
+Ghi đúng phiên bản, ngày và môi trường của mỗi lần chạy.
+
+2. Mục 3.1, 4.1, 4.5, Phụ lục A và B
+Repo hiện chưa có bộ Playwright 14 ca, portal-web/tests/README.md,
+KET-QUA-KIEM-THU.csv và lệnh npm run test:report được dẫn trong báo cáo.
+SV2 cần đưa bộ test thật, cấu hình và báo cáo kết quả vào repo rồi chạy lại.
+Nếu chưa bàn giao được, sửa mô tả thành kết quả đã ghi nhận, bỏ hướng dẫn
+chạy các tệp/lệnh chưa tồn tại. Không ghi 14/14 Playwright là vừa được xác minh.
+Lần sửa React này đã build và kiểm tra 6 ca bằng DOM mô phỏng jsdom với
+phản hồi có kiểm soát, chưa phải bộ kiểm thử Playwright đầu cuối.
+Các ca gồm dữ liệu hợp lệ, thiếu tổng, sai mã hồ sơ, sai mã Finance,
+gửi ô trống trong khi đang chờ và phản hồi partial.
+
+3. Mục 2.4.2
+Thêm "currency": "VND" vào từng đối tượng finance.items[], gồm ví dụ HP001.
+Nên sao chép JSON thực từ Portal để bảo đảm hợp đồng đầy đủ.
+
+4. Bảng 3 — kiểm tra đầu vào
+React chuẩn hóa mã và chặn ô trống. Portal/API nguồn kiểm tra định dạng SV + 3 số.
+Mã abc! vẫn được gửi tới Portal và trả HTTP 400.
+
+5. Mục 2.6, Bảng 8 và Bảng 12
+Breaker mở sau 3 lỗi khả dụng liên tiếp, cooldown mặc định 10 giây.
+Sau cooldown, yêu cầu tiếp theo được thử nguồn.
+HTTP 504 có thể do hết timeout Academic 4 giây hoặc Academic trả DATABASE_TIMEOUT.
+Readiness mới kiểm tra truy vấn nghiệp vụ bằng role API; Portal kiểm tra
+đúng tên service. Phân biệt /health với /ready.
+Reset mới thử truncate/seed/kiểm tra rồi rollback cả hai DB trước khi commit.
+Mỗi database có transaction riêng, vẫn có thể cần chạy lại nếu mất kết nối
+giữa hai lần commit.
+
+6. Mục 2.7 và 4.6 — ba lỗi React đã sửa
+Thiếu hoặc sai tổng học phí: giữ hồ sơ, cảnh báo dữ liệu Finance không hợp lệ,
+ẩn số tiền. Không chuyển tổng bị thiếu thành 0 hoặc báo đã đóng đủ.
+Hồ sơ khác mã đã tra: hiện lỗi; mã Finance khác mã đã tra: cảnh báo Finance.
+Gửi ô trống: hủy và vô hiệu hóa lượt tra đang chờ, xóa kết quả cũ.
+Bổ sung các ca này vào bộ test của SV2.
+
+7. Hình 25
+Hình 25 đang dùng lại ảnh nhúng của Hình 6. Chụp riêng ảnh sau phục hồi TC10,
+kèm request ID/log của lần phục hồi và thời điểm chạy.
+
+8. Bảng 15, mục 5.2 và trang đầu
+lan-fe đã merge qua PR #3. Bổ sung commit sửa cuối vào lịch sử bàn giao.
+Xóa các đoạn [Cập nhật trạng thái Pull Request] và lời nhắc biên tập online.
+Ghi phạm vi demo local. Đề Chủ đề 4 không bắt buộc database online.
+File hiện bắt đầu bằng mục lục; bổ sung bìa nếu đây là bản nộp chính thức.
+
+9. Trước khi nộp
+Cập nhật mục lục, danh mục hình/bảng và số trang sau khi sửa.
+Thay các câu khẳng định tuyệt đối như “không bao giờ hiển thị số liệu sai”
+bằng kết luận giới hạn theo các ca đã kiểm thử.
+Xuất PDF, kiểm tra chữ trong sơ đồ, ảnh và bảng có đọc được khi in.

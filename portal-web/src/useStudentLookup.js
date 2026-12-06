@@ -29,9 +29,28 @@ export function useStudentLookup() {
     try {
       const { http, body, requestId } = await fetchStudentOverview(id, controller.signal);
       if (!isLatest()) return;
-      const validOk = http === 200 && body?.student?.student_id
+      const validOk = http === 200 && body?.student?.student_id === id
         && (body.status === 'complete' || body.status === 'partial')
-        && (body.finance === null || Array.isArray(body.finance?.items));
+        && Array.isArray(body.errors);
+      if (validOk && body.status === 'complete') {
+        const finance = body.finance;
+        const validFinance = finance?.student_id === id
+          && finance.currency === 'VND'
+          && Number.isSafeInteger(finance.total_remaining) && finance.total_remaining >= 0
+          && Array.isArray(finance.items)
+          && finance.items.every(item => item && Number.isSafeInteger(item.remaining) && item.remaining >= 0)
+          && finance.items.reduce((sum, item) => sum + item.remaining, 0) === finance.total_remaining;
+        if (!validFinance) {
+          setState({
+            phase: 'success', id, requestId,
+            body: { ...body, status: 'partial', finance: null, errors: [{
+              source: 'finance', code: 'UPSTREAM_INVALID_RESPONSE',
+              message: 'Dữ liệu học phí trả về không hợp lệ',
+            }] },
+          });
+          return;
+        }
+      }
       if (validOk) {
         setState({ phase: 'success', id, body, requestId });
       } else {

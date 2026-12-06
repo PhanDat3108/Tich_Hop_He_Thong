@@ -8,7 +8,7 @@ Bài tập lớn chủ đề 4: tích hợp ứng dụng qua REST API và Portal
 - Academic API và Finance API: Node.js/Express, truy vấn có tham số, tài khoản chỉ đọc, kiểm tra đầu vào, lỗi database và request ID.
 - Cấu hình local/remote database, kiểm thử tự động và Postman Collection.
 - Portal backend tổng hợp hồ sơ và học phí qua HTTP. Các API phục vụ tra cứu dữ liệu mẫu ở chế độ chỉ đọc.
-- Giao diện React và môi trường online chưa được bàn giao.
+- Giao diện React tra cứu qua Portal trong portal-web/. Môi trường demo hiện chạy local.
 
 ## Cấu trúc
 
@@ -16,6 +16,7 @@ Bài tập lớn chủ đề 4: tích hợp ứng dụng qua REST API và Portal
 student-portal-db/       Schema, seed, Docker Compose, script và kiểm thử SQL
 student-portal-api/      Academic API, Finance API, shared code, tests, Postman
 portal-backend/          Portal API tổng hợp, tests và Postman
+portal-web/              React, form tra cứu và hiển thị hồ sơ/học phí
 ```
 
 Giữ các thư mục cạnh nhau vì script setup API đọc cấu hình từ `student-portal-db/`.
@@ -60,6 +61,19 @@ npm run dev:local
 Tra cứu tại `http://127.0.0.1:3000/api/student-overview/SV001`. Hai nguồn được gọi tuần tự, mặc định tối đa 4 giây cho mỗi nguồn. Frontend nên chờ lâu hơn tổng hai timeout, ví dụ 10 giây với cấu hình mặc định.
 
 Các lần sau khởi động database bằng `docker compose up -d --wait` trong `student-portal-db`, rồi chạy API. Ctrl+C để dừng từng API; `docker compose stop` dừng database nhưng giữ dữ liệu.
+
+## Chạy giao diện
+
+Mở terminal thứ tư tại thư mục gốc repo:
+
+```bash
+cd portal-web
+npm ci
+npm run dev
+```
+
+Mở http://127.0.0.1:5173. URL Portal mặc định là http://127.0.0.1:3000.
+Nếu đổi cổng Portal, đặt VITE_PORTAL_API_URL trong portal-web/.env.local rồi khởi động lại Vite.
 
 ## Kiểm thử
 

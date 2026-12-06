@@ -9,11 +9,11 @@ export default function App() {
   const inputId = useId();
   const [value, setValue] = useState('');
   const [emptyError, setEmptyError] = useState(false);
-  const { state, lookup } = useStudentLookup();
+  const { state, lookup, reset } = useStudentLookup();
 
   const submit = (raw) => {
     const id = normalizeId(raw);
-    if (!id) { setEmptyError(true); return; }
+    if (!id) { reset(); setEmptyError(true); return; }
     setEmptyError(false);
     lookup(id);
   };
@@ -145,7 +145,7 @@ function Statement({ finance }) {
   const items = finance.items || [];
   const due = items.reduce((s, it) => s + Number(it.amount_due || 0), 0);
   const paid = items.reduce((s, it) => s + Number(it.amount_paid || 0), 0);
-  const remaining = Number(finance.total_remaining) || 0; // tổng còn lại lấy từ Finance
+  const remaining = finance.total_remaining; // tổng còn lại lấy từ Finance
   const pct = due > 0 ? Math.round((paid / due) * 100) : 0;
 
   return (
