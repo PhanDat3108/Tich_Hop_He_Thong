@@ -318,10 +318,14 @@ test('inconsistent tuition statements preserve the profile and report invalid Fi
     'empty list with positive total': { items: [] },
     'wrong statement currency': { currency: 'USD' },
     'wrong item currency': changedItem({ currency: 'USD' }),
+    'blank tuition ID': changedItem({ tuition_id: '   ' }),
+    'blank description': changedItem({ description: '   ' }),
     'paid more than due': changedItem({ amount_paid: 9000000 }),
     'item balance differs from due minus paid': { ...changedItem({ remaining: 0 }), total_remaining: 0 },
     'unknown payment status': changedItem({ payment_status: 'pending' }),
     'paid status despite remaining balance': changedItem({ payment_status: 'paid' }),
+    'paid item marked overdue': changedItem({ amount_paid: item.amount_due, remaining: 0,
+      payment_status: 'paid', is_overdue: true }),
     'invalid calendar date': changedItem({ due_date: '2026-02-29' }),
     'invalid date format': changedItem({ due_date: '15/12/2026' }),
   };
@@ -345,10 +349,43 @@ test('inconsistent tuition statements preserve the profile and report invalid Fi
   const body = await (await fetch(url)).json();
   assert.equal(body.status, 'complete');
   assert.deepEqual(body.finance, finance);
+
+  await t.test('duplicate tuition IDs are rejected even when the total adds up', async () => {
+    finance = { ...SAMPLE_FINANCE, items: [item, { ...item, remaining: 0,
+      amount_paid: item.amount_due, payment_status: 'paid' }], total_remaining: item.remaining };
+    const response = await fetch(url);
+    const result = await response.json();
+    assert.equal(result.status, 'partial');
+    assert.equal(result.errors[0].code, 'UPSTREAM_INVALID_RESPONSE');
+  });
+});
+
+test('invalid Academic profile fields are rejected before calling Finance', async (t) => {
+  let student = SAMPLE_STUDENT;
+  let financeCalls = 0;
+  const academicApiUrl = await startMockServer(t, (_req, res) => sendJson(res, 200, student));
+  const financeApiUrl = await startMockServer(t, (_req, res) => {
+    financeCalls++;
+    sendJson(res, 200, SAMPLE_FINANCE);
+  });
+  const portal = await startPortal(t, { academicApiUrl, financeApiUrl });
+
+  for (const invalidStudent of [
+    { ...SAMPLE_STUDENT, class_name: '   ' },
+    { ...SAMPLE_STUDENT, major: '' },
+    { ...SAMPLE_STUDENT, status: 'unknown' },
+  ]) {
+    student = invalidStudent;
+    const response = await fetch(portal + '/api/student-overview/SV001');
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error.code, 'UPSTREAM_INVALID_RESPONSE');
+  }
+  assert.equal(financeCalls, 0);
 });
 
 test('health, ready, CORS preflight, and 404 route handling', async (t) => {
   let financeReady = true;
+  let financeService = 'finance-api';
   const academicApiUrl = await startMockServer(t, (req, res) => {
     if (req.url === '/ready') return sendJson(res, 200, { status: 'ready', service: 'academic-api' });
     sendJson(res, 404, {});
@@ -356,7 +393,7 @@ test('health, ready, CORS preflight, and 404 route handling', async (t) => {
   const financeApiUrl = await startMockServer(t, (req, res) => {
     if (req.url === '/ready') {
       return financeReady
-        ? sendJson(res, 200, { status: 'ready', service: 'finance-api' })
+        ? sendJson(res, 200, { status: 'ready', service: financeService })
         : sendJson(res, 503, { error: { code: 'DATABASE_UNAVAILABLE' } });
     }
     sendJson(res, 404, {});
@@ -375,6 +412,11 @@ test('health, ready, CORS preflight, and 404 route handling', async (t) => {
   const readyOk = await fetch(`${portal}/ready`);
   assert.equal(readyOk.status, 200);
   assert.equal((await readyOk.json()).status, 'ready');
+
+  financeService = 'academic-api';
+  const wrongService = await fetch(portal + '/ready');
+  assert.equal(wrongService.status, 503);
+  financeService = 'finance-api';
 
   financeReady = false;
   const readyFail = await fetch(`${portal}/ready`);

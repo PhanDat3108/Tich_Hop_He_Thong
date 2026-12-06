@@ -2,16 +2,30 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 for service in academic finance; do
- docker compose exec -T "${service}-db" psql -X -v ON_ERROR_STOP=1 -U "${service}_owner" -d "${service}_db" < "tests/${service}.sql"
- docker compose exec -T "${service}-db" sh -c 'PGPASSWORD="$APP_PASSWORD" psql -X -h 127.0.0.1 -U "$APP_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.views WHERE table_schema='"'"'app'"'"';"'
- table=students; [ "$service" = finance ] && table=tuition_fees
- if docker compose exec -T "${service}-db" sh -c 'PGPASSWORD="$APP_PASSWORD" psql -X -h 127.0.0.1 -U "$APP_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "$1"' sh "UPDATE app.$table SET student_id=student_id WHERE false;" > /dev/null 2>&1; then
-  echo "FAIL: app user can write"; exit 1
- fi
- if docker compose exec -T "${service}-db" sh -c 'PGPASSWORD="$APP_PASSWORD" psql -X -h 127.0.0.1 -U "$APP_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.must_not_create(id int);"' > /dev/null 2>&1; then
-  echo "FAIL: app user can create tables"; exit 1
- fi
- echo "PASS $service application role: authenticates and cannot UPDATE/CREATE"
+  docker compose exec -T "${service}-db" psql -X -v ON_ERROR_STOP=1 \
+    -U "${service}_owner" -d "${service}_db" -f - < "tests/${service}.sql"
+
+  case "$service" in
+    academic) view=app.student_profiles; table=app.students ;;
+    finance)  view=app.tuition_details; table=app.tuition_fees ;;
+  esac
+  docker compose exec -T "${service}-db" sh -c \
+    'PGPASSWORD="$APP_PASSWORD" exec psql -X -h 127.0.0.1 -U "$APP_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' <<SQL
+BEGIN;
+SELECT * FROM $view LIMIT 0;
+DO \$\$ BEGIN
+  BEGIN
+    UPDATE $table SET student_id=student_id WHERE false;
+    RAISE EXCEPTION 'Application role can update $table';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    CREATE TABLE public.must_not_create(id int);
+    RAISE EXCEPTION 'Application role can create tables';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END \$\$;
+ROLLBACK;
+SQL
+  echo "PASS $service application role: reads $view and cannot UPDATE/CREATE"
 done
 # Cross-database business reference check, performed by test tooling, not by Portal/API runtime.
 python3 - <<'PYCHECK'

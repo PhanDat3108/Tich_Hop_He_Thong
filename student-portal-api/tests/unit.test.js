@@ -7,8 +7,8 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createApp,safeVnd} from '../shared/app.js';
 import {loadConfig} from '../shared/config.js';
-async function fixture(t,service,query) {
- const server=createApp({service,db:{query},sql:'PARAMETERIZED SQL',logger:()=>{}}).listen(0,'127.0.0.1');
+async function fixture(t,service,query,sql='PARAMETERIZED SQL') {
+ const server=createApp({service,db:{query},sql,logger:()=>{}}).listen(0,'127.0.0.1');
  await once(server,'listening');t.after(()=>new Promise(resolve=>server.close(resolve)));
  return `http://127.0.0.1:${server.address().port}`;
 }
@@ -50,6 +50,20 @@ test('health is separate from database readiness',async t=>{
  const base=await fixture(t,'academic',async()=>{throw new Error('offline');});
  assert.equal((await fetch(base+'/health')).status,200);assert.equal((await fetch(base+'/ready')).status,503);
  assert.equal((await fetch(base+'/no-such-route')).status,404);
+});
+test('readiness plans the real service query with the API role',async t=>{
+ const statement='SELECT student_id, full_name FROM app.student_profiles WHERE student_id = $1';
+ let readinessSql;
+ let readinessArgs;
+ const base=await fixture(t,'academic',async(sql,args)=>{
+  readinessSql=sql;
+  readinessArgs=args;
+  return {rows:[]};
+ },statement);
+ const response=await fetch(base+'/ready');
+ assert.equal(response.status,200);
+ assert.equal(readinessSql,'EXPLAIN '+statement);
+ assert.deepEqual(readinessArgs,['SV001']);
 });
 test('explicit environment selection and secure remote TLS',()=>{
  const dir=mkdtempSync(join(tmpdir(),'portal-api-test-'));mkdirSync(join(dir,'config'));

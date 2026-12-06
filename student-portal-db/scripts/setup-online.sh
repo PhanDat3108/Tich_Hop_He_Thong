@@ -17,7 +17,7 @@ done
 for service in academic finance; do
  if [[ "$service" = academic ]]; then url="$ACADEMIC_ADMIN_URL"; pass="$ACADEMIC_APP_PASSWORD"; else url="$FINANCE_ADMIN_URL"; pass="$FINANCE_APP_PASSWORD"; fi
  PGDATABASE="$url" psql -X -v ON_ERROR_STOP=1 -f "$service/001_schema.sql"
- if [[ "${2:-}" = --seed-demo ]]; then PGDATABASE="$url" psql -X -v ON_ERROR_STOP=1 -f "$service/002_seed.sql"; fi
+ if [[ "${2:-}" = --seed-demo ]]; then PGDATABASE="$url" psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$service/002_seed.sql"; fi
  PGDATABASE="$url" psql -X -v ON_ERROR_STOP=1 -v app_user="${service}_app" -v app_password="$pass" -f "$service/003_reader.sql"
  echo "Initialized $service. Configure its API with the app role, NOT admin credentials."
 done

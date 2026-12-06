@@ -1,4 +1,3 @@
-BEGIN;
 INSERT INTO app.majors VALUES ('CNTT','Công nghệ thông tin'),('ATTT','An toàn thông tin') ON CONFLICT DO NOTHING;
 INSERT INTO app.classes VALUES ('D24CNTT01','CNTT',2024),('D24CNTT02','CNTT',2024),('D24ATTT01','ATTT',2024) ON CONFLICT DO NOTHING;
 INSERT INTO app.students (student_id,full_name,class_code) VALUES
@@ -520,4 +519,3 @@ INSERT INTO app.students (student_id,full_name,class_code) VALUES
 ('SV499','Phan Phương Thảo','D24CNTT09'),
 ('SV500','Vũ Minh Đức','D24CNTT10')
 ON CONFLICT DO NOTHING;
-COMMIT;

@@ -6,15 +6,18 @@ function isNonNegativeSafeInt(value) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function isNonBlankString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 export function isValidStudentPayload(data, expectedStudentId) {
   return (
     isPlainObject(data) &&
     data.student_id === expectedStudentId &&
-    typeof data.full_name === 'string' &&
-    data.full_name.trim().length > 0 &&
-    typeof data.class_name === 'string' &&
-    typeof data.major === 'string' &&
-    typeof data.status === 'string'
+    isNonBlankString(data.full_name) &&
+    isNonBlankString(data.class_name) &&
+    isNonBlankString(data.major) &&
+    ['active', 'suspended', 'graduated'].includes(data.status)
   );
 }
 
@@ -34,11 +37,10 @@ function paymentStatus(amountDue, amountPaid) {
 export function isValidTuitionItem(item) {
   return (
     isPlainObject(item) &&
-    typeof item.tuition_id === 'string' &&
-    item.tuition_id.length > 0 &&
-    typeof item.semester === 'string' &&
-    typeof item.fee_code === 'string' &&
-    typeof item.description === 'string' &&
+    isNonBlankString(item.tuition_id) &&
+    isNonBlankString(item.semester) &&
+    isNonBlankString(item.fee_code) &&
+    isNonBlankString(item.description) &&
     isNonNegativeSafeInt(item.amount_due) &&
     item.amount_due > 0 &&
     isNonNegativeSafeInt(item.amount_paid) &&
@@ -47,20 +49,24 @@ export function isValidTuitionItem(item) {
     item.currency === 'VND' &&
     isCalendarDate(item.due_date) &&
     item.payment_status === paymentStatus(item.amount_due, item.amount_paid) &&
-    typeof item.is_overdue === 'boolean'
+    typeof item.is_overdue === 'boolean' &&
+    (!item.is_overdue || item.remaining > 0)
   );
 }
 
 export function isValidFinancePayload(data, expectedStudentId) {
-  return (
-    isPlainObject(data) &&
-    data.student_id === expectedStudentId &&
-    data.currency === 'VND' &&
-    isNonNegativeSafeInt(data.total_remaining) &&
-    Array.isArray(data.items) &&
-    data.items.every(isValidTuitionItem) &&
-    data.total_remaining === data.items.reduce((sum, item) => sum + item.remaining, 0)
-  );
+  if (!isPlainObject(data) || data.student_id !== expectedStudentId || data.currency !== 'VND' ||
+      !isNonNegativeSafeInt(data.total_remaining) || !Array.isArray(data.items)) return false;
+
+  const tuitionIds = new Set();
+  let remaining = 0;
+  for (const item of data.items) {
+    if (!isValidTuitionItem(item) || tuitionIds.has(item.tuition_id)) return false;
+    tuitionIds.add(item.tuition_id);
+    remaining += item.remaining;
+    if (!Number.isSafeInteger(remaining)) return false;
+  }
+  return remaining === data.total_remaining;
 }
 
 async function fetchJson(url, { timeoutMs, requestId, fetchImpl = fetch }) {
@@ -289,6 +295,7 @@ export async function fetchFinanceTuition({
 
 export async function checkUpstreamReady({
   baseUrl,
+  expectedService,
   timeoutMs,
   requestId,
   fetchImpl = fetch,
@@ -297,5 +304,6 @@ export async function checkUpstreamReady({
   if (!res.ok) {
     return res.kind === 'timeout' ? 'timeout' : 'unavailable';
   }
-  return res.status === 200 && res.data?.status === 'ready' ? 'ready' : 'unavailable';
+  return res.status === 200 && res.data?.status === 'ready' && res.data.service === expectedService
+    ? 'ready' : 'unavailable';
 }

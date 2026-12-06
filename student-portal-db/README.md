@@ -72,6 +72,7 @@ bash scripts/reset-local.sh --confirm-local-demo-reset
 ```
 
 Reset chỉ xóa các hàng trong database local của project này rồi seed lại. Không xóa schema, role hoặc database khác. Không dùng cho dữ liệu thật.
+Script kiểm tra thử việc truncate, seed và các bất biến dữ liệu trong transaction rồi rollback ở cả hai database trước khi commit từng database. Mỗi database được cập nhật nguyên tử, nên có thể chạy lại lệnh reset nếu mất kết nối giữa hai lần commit.
 
 Xem dữ liệu bằng tài khoản quản trị local:
 
@@ -112,7 +113,7 @@ Không lưu `remaining`/tổng nợ riêng: view tính từ amount_due - amount_
 
 Tất cả tên và dữ liệu là giả lập. Bộ seed gồm **500 sinh viên (SV001–SV500), 15 lớp, 2 ngành, 2 học kỳ và 599 khoản học phí**. Có 50 sinh viên chưa có khoản học phí; SV999 luôn để trống để kiểm thử 404. Các mã SV001–SV010 giữ nguyên kịch bản ban đầu. Sinh viên SV011–SV500 có tên giả lập, số tiền và trạng thái đa dạng; tên có thể trùng nhưng mã sinh viên không trùng.
 
-Để nâng bộ dữ liệu local cũ lên bản này, chạy `bash scripts/seed-local.sh` rồi `bash scripts/verify-local.sh`; không cần reset hoặc xóa dữ liệu cũ. Với database online đã có schema, chỉ chạy hai tệp `002_seed.sql` vào đúng database tương ứng, không chạy lại script khởi tạo schema.
+Để nâng bộ dữ liệu local cũ lên bản này, chạy `bash scripts/seed-local.sh` rồi `bash scripts/verify-local.sh`; không cần reset hoặc xóa dữ liệu cũ. Khi chạy seed online trực tiếp, dùng `psql --single-transaction -v ON_ERROR_STOP=1 -f academic/002_seed.sql` hoặc tệp Finance vào đúng database tương ứng, không chạy lại script khởi tạo schema.
 
 | Mã | Tình huống | Tổng còn nợ VND |
 |---|---|---:|

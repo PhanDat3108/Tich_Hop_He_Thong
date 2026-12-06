@@ -27,8 +27,10 @@ export function createApp({ service, db, sql, logger = console.log }) {
     return fail(req, res, 503, 'DATABASE_UNAVAILABLE', 'Không thể lấy dữ liệu từ database');
   }
   app.get('/health', (_req,res) => res.json({status:'ok',service:service+'-api'}));
+  // Plan the business query as the API role to check its columns and read privileges.
+  const readinessSql = 'EXPLAIN ' + sql;
   app.get('/ready', async (req,res) => {
-    try { await db.query('SELECT 1'); res.json({status:'ready',service:service+'-api'}); }
+    try { await db.query(readinessSql, ['SV001']); res.json({status:'ready',service:service+'-api'}); }
     catch (err) { databaseFailure(req, res, err); }
   });
   const route = service === 'academic' ? '/api/students/:student_id' : '/api/students/:student_id/tuition';

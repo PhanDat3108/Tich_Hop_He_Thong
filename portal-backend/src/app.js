@@ -87,12 +87,14 @@ export function createPortalApp({
     const [academic, finance] = await Promise.all([
       checkUpstreamReady({
         baseUrl: academicApiUrl,
+        expectedService: 'academic-api',
         timeoutMs: academicTimeoutMs,
         requestId: req.requestId,
         fetchImpl,
       }),
       checkUpstreamReady({
         baseUrl: financeApiUrl,
+        expectedService: 'finance-api',
         timeoutMs: financeTimeoutMs,
         requestId: req.requestId,
         fetchImpl,
