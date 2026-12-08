@@ -1,61 +1,55 @@
+MINH CHỨNG KIỂM THỬ LOCAL
+Ngày chạy 06/12/2026, múi giờ Asia/Ho_Chi_Minh.
+Ngày cập nhật tài liệu 08/12/2026.
+Commit được kiểm thử 38d6de2f961232ce2165fd36a6875fd24a9d60b6.
+Môi trường macOS, Node.js v24.14.1, PostgreSQL 17 qua Docker Compose.
+Dữ liệu demo gồm 500 sinh viên và 599 khoản học phí.
+Kiểm thử chạy từ bản sao tạm của code với cấu hình local riêng.
+Academic API dùng cổng 18301, Finance API dùng cổng 18302.
+Academic DB dùng cổng 57441, Finance DB dùng cổng 57442.
+Các test tạo Portal và HTTP server thử nghiệm trên cổng loopback tạm.
+
+PASS các kiểm tra SQL Academic và Finance, quyền đọc view nghiệp vụ,
+từ chối UPDATE/CREATE và tham chiếu student_id giữa hai bộ seed.
+Các thử nghiệm ghi của verify-local.sh đều rollback.
+Lần chạy này chưa chạy lại reset hay triển khai online.
+
+Cách chạy lại
+Làm theo README gốc để khởi tạo DB và cấu hình local trên máy của bạn.
+Các cổng mặc định trong README là 3001/3002 và 55431/55432.
+Chạy các lệnh bên dưới tại thư mục student-portal-db/.
+
+Lệnh chạy — bash scripts/verify-local.sh
 BEGIN
 DO
 ROLLBACK
-                                     result                                      
+                                     result
 ---------------------------------------------------------------------------------
  PASS Academic: seed, profile, missing ID, validation, FK, uniqueness, timestamp
 (1 row)
 
- count 
--------
-     1
-(1 row)
+BEGIN
+ student_id | full_name | class_name | major | status | created_at | updated_at
+------------+-----------+------------+-------+--------+------------+------------
+(0 rows)
 
-PASS academic application role: authenticates and cannot UPDATE/CREATE
+DO
+ROLLBACK
+PASS academic application role: reads app.student_profiles and cannot UPDATE/CREATE
 BEGIN
 DO
 ROLLBACK
-                                        result                                        
+                                        result
 --------------------------------------------------------------------------------------
  PASS Finance: seed, totals, empty list, constraints, FK, uniqueness, derived balance
 (1 row)
 
- count 
--------
-     2
-(1 row)
-
-PASS finance application role: authenticates and cannot UPDATE/CREATE
-PASS seed student IDs match Academic
 BEGIN
+ tuition_id | student_id | semester | fee_code | description | amount_due | amount_paid | remaining | currency | due_date | payment_status | is_overdue | created_at | updated_at
+------------+------------+----------+----------+-------------+------------+-------------+-----------+----------+----------+----------------+------------+------------+------------
+(0 rows)
+
 DO
 ROLLBACK
-                                     result                                      
----------------------------------------------------------------------------------
- PASS Academic: seed, profile, missing ID, validation, FK, uniqueness, timestamp
-(1 row)
-
- count 
--------
-     1
-(1 row)
-
-PASS academic application role: authenticates and cannot UPDATE/CREATE
-BEGIN
-DO
-ROLLBACK
-                                        result                                        
---------------------------------------------------------------------------------------
- PASS Finance: seed, totals, empty list, constraints, FK, uniqueness, derived balance
-(1 row)
-
- count 
--------
-     2
-(1 row)
-
-PASS finance application role: authenticates and cannot UPDATE/CREATE
+PASS finance application role: reads app.tuition_details and cannot UPDATE/CREATE
 PASS seed student IDs match Academic
-PASS expanded dataset: 500 students, 15 classes, 599 tuition fees, 450 students with fees, 50 without fees.
-PASS repeated seed: counts unchanged; original demo cases preserved.
-Online: seed files prepared, not applied (no online connection supplied).

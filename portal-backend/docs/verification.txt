@@ -1,0 +1,83 @@
+MINH CHỨNG KIỂM THỬ LOCAL
+Ngày chạy 06/12/2026, múi giờ Asia/Ho_Chi_Minh.
+Ngày cập nhật tài liệu 08/12/2026.
+Commit được kiểm thử 38d6de2f961232ce2165fd36a6875fd24a9d60b6.
+Môi trường macOS, Node.js v24.14.1, PostgreSQL 17 qua Docker Compose.
+Dữ liệu demo gồm 500 sinh viên và 599 khoản học phí.
+Kiểm thử chạy từ bản sao tạm của code với cấu hình local riêng.
+Academic API dùng cổng 18301, Finance API dùng cổng 18302.
+Academic DB dùng cổng 57441, Finance DB dùng cổng 57442.
+Các test tạo Portal và HTTP server thử nghiệm trên cổng loopback tạm.
+
+Kết quả gồm 32/32 unit test và 2/2 integration test.
+Integration gọi hai API thật và kiểm tra Finance không kết nối được.
+Lần chạy này chưa chạy lại test:db-recovery dừng/bật container thật.
+
+Cách chạy lại
+Làm theo README gốc để khởi tạo DB và cấu hình local trên máy của bạn.
+Các cổng mặc định trong README là 3001/3002 và 55431/55432.
+Khởi động cả hai API nguồn trước khi chạy integration.
+Chạy các lệnh bên dưới tại thư mục portal-backend/.
+
+Lệnh chạy — npm test
+
+> student-portal-backend@1.0.0 test
+> node --test tests/unit.test.js
+
+✔ invalid student ID is rejected with 400 without calling Academic or Finance (33.189041ms)
+✔ normalizes student ID, executes sequentially, and propagates X-Request-ID to both sources (13.347ms)
+✔ replaces invalid incoming X-Request-ID with generated UUID and propagates same ID (7.951708ms)
+✔ distinguishes empty tuition list (complete) from finance failure (4.004208ms)
+✔ Academic 404 returns 404 STUDENT_NOT_FOUND and stops before calling Finance (3.742375ms)
+✔ Academic 503 DATABASE_UNAVAILABLE returns 503 UPSTREAM_UNAVAILABLE and does not call Finance (2.327542ms)
+✔ Academic timeout returns 504 UPSTREAM_TIMEOUT and does not call Finance (105.939208ms)
+✔ Academic malformed JSON returns 502 UPSTREAM_INVALID_RESPONSE (5.050667ms)
+✔ Finance unreachable returns 200 partial with student profile, finance: null, and error (never 0 debt) (3.580333ms)
+✔ Finance timeout returns 200 partial with UPSTREAM_TIMEOUT (106.046458ms)
+✔ Finance invalid payload returns 200 partial with UPSTREAM_INVALID_RESPONSE (5.7825ms)
+▶ inconsistent tuition statements preserve the profile and report invalid Finance data
+  ✔ item debt omitted from total (7.313ms)
+  ✔ empty list with positive total (6.567375ms)
+  ✔ wrong statement currency (1.56475ms)
+  ✔ wrong item currency (1.336209ms)
+  ✔ blank tuition ID (1.316916ms)
+  ✔ blank description (1.358834ms)
+  ✔ paid more than due (1.493458ms)
+  ✔ item balance differs from due minus paid (1.353709ms)
+  ✔ unknown payment status (2.376208ms)
+  ✔ paid status despite remaining balance (1.601292ms)
+  ✔ paid item marked overdue (1.141959ms)
+  ✔ invalid calendar date (1.084958ms)
+  ✔ invalid date format (0.985583ms)
+  ✔ duplicate tuition IDs are rejected even when the total adds up (1.240291ms)
+✔ inconsistent tuition statements preserve the profile and report invalid Finance data (34.180625ms)
+✔ invalid Academic profile fields are rejected before calling Finance (5.13525ms)
+✔ health, ready, CORS preflight, and 404 route handling (8.168583ms)
+✔ Finance outage: skip calls during cooldown, admit one probe, reopen on failure and recover (12.335875ms)
+✔ Academic 404 resets consecutive failures; open Academic circuit stops before Finance (5.12475ms)
+✔ late failures from before an outage cannot reopen a recovered circuit (0.124667ms)
+✔ config loader validates modes, URLs, placeholders, and timeouts (2.47725ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 850.381667
+
+Lệnh chạy — npm run test:integration
+
+> student-portal-backend@1.0.0 test:integration
+> node --test tests/integration.test.js
+
+✔ real Academic & Finance APIs: readiness and full student overview scenarios (TC07) (82.239542ms)
+✔ real Academic + unreachable Finance produces partial result without fabricating 0 debt (TC08) (7.983292ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 187.942125

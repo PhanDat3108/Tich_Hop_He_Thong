@@ -184,3 +184,5 @@ Script cần quyền tạo schema/table và tạo role. Nếu nhà cung cấp h�
 Image dùng PostgreSQL major 17. Khi triển khai ổn định có thể chốt image digest đã kiểm thử. Docker init chỉ chạy khi volume mới; sửa SQL trên đĩa không tự cập nhật database đã có.
 
 Tài liệu tham chiếu: [PostgreSQL 17 — Constraints](https://www.postgresql.org/docs/17/ddl-constraints.html).
+
+Minh chứng kiểm tra dữ liệu và quyền ứng dụng theo commit được lưu tại [docs/verification.txt](docs/verification.txt).

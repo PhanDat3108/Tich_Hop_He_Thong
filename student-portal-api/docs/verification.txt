@@ -1,12 +1,62 @@
-Unit tests: 10/10 passed
-PostgreSQL integration tests: 3/3 passed
-Missing remote config: command exits nonzero, no fallback
-PASS 3001/ready: HTTP 200
-PASS 3002/ready: HTTP 200
-PASS 3001/api/students/SV001: HTTP 200
-PASS 3001/api/students/SV500: HTTP 200
-PASS 3001/api/students/SV999: HTTP 404
-PASS 3001/api/students/abc!: HTTP 400
-PASS 3002/api/students/SV001/tuition: HTTP 200
-PASS 3002/api/students/SV005/tuition: HTTP 200
-Online deployment: not performed; hosting/database connection not supplied.
+MINH CHỨNG KIỂM THỬ LOCAL
+Ngày chạy 06/12/2026, múi giờ Asia/Ho_Chi_Minh.
+Ngày cập nhật tài liệu 08/12/2026.
+Commit được kiểm thử 38d6de2f961232ce2165fd36a6875fd24a9d60b6.
+Môi trường macOS, Node.js v24.14.1, PostgreSQL 17 qua Docker Compose.
+Dữ liệu demo gồm 500 sinh viên và 599 khoản học phí.
+Kiểm thử chạy từ bản sao tạm của code với cấu hình local riêng.
+Academic API dùng cổng 18301, Finance API dùng cổng 18302.
+Academic DB dùng cổng 57441, Finance DB dùng cổng 57442.
+Các test tạo Portal và HTTP server thử nghiệm trên cổng loopback tạm.
+
+Kết quả gồm 11/11 unit test và 4/4 integration test.
+Integration sử dụng role ứng dụng, kiểm tra seed, từ chối UPDATE,
+mất kết nối DB và timeout đọc phản hồi rồi hồi phục.
+
+Cách chạy lại
+Làm theo README gốc để khởi tạo DB và cấu hình local trên máy của bạn.
+Các cổng mặc định trong README là 3001/3002 và 55431/55432.
+Chạy các lệnh bên dưới tại thư mục student-portal-api/.
+
+Lệnh chạy — npm test
+
+> test
+> node --test tests/unit.test.js
+
+✔ invalid ID rejected without DB call (29.153334ms)
+✔ normalizes ID and propagates safe request ID (7.845792ms)
+✔ missing Academic student is 404 (6.0825ms)
+✔ DB failure not leaked or mistaken for no data (2.466583ms)
+✔ statement timeout is identified (2.000667ms)
+✔ finance empty result is a valid empty list (2.440458ms)
+✔ unsafe monetary values cannot silently round (0.250583ms)
+✔ invalid money result produces controlled 500 (2.830875ms)
+✔ health is separate from database readiness (11.046667ms)
+✔ readiness plans the real service query with the API role (4.919ms)
+✔ explicit environment selection and secure remote TLS (1.82575ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 167.345833
+
+Lệnh chạy — npm run test:integration
+
+> test:integration
+> node --test tests/integration.test.js
+
+✔ academic: real PostgreSQL, seed data and read-only role (65.705166ms)
+✔ finance: real PostgreSQL, seed data and read-only role (37.300417ms)
+✔ real unreachable database produces 503, not empty fees (6.084083ms)
+✔ Finance times out on a lost DB reply and recovers on a fresh connection (3109.016125ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3355.369125

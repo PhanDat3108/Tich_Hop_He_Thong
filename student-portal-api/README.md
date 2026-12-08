@@ -29,7 +29,7 @@ Hoặc cd vào từng thư mục academic-api / finance-api và chạy `npm run 
 
 - Academic: http://127.0.0.1:3001/api/students/SV001
 - Finance: http://127.0.0.1:3002/api/students/SV001/tuition
-- Mỗi dịch vụ có /health (tiến trình sống) và /ready (kết nối database được).
+- Mỗi dịch vụ có /health (tiến trình sống) và /ready (lập kế hoạch truy vấn nghiệp vụ bằng tài khoản API để kiểm tra kết nối, cấu trúc truy vấn và quyền đọc).
 
 ## Chọn local / database online
 
@@ -96,3 +96,5 @@ SV1 nhận hai URL API, hợp đồng này, các mã SV001 (5 triệu), SV002 (�
 SV2 import `postman/source-apis.postman_collection.json`. Chỉ đổi biến academic_url/finance_url để gọi online. Mô phỏng dịch vụ ngừng: Ctrl+C API rồi chạy lại; mô phỏng DB local ngừng: dừng container database trong project DB, phối hợp trước nếu có người khác sử dụng.
 
 Nguồn kỹ thuật: https://expressjs.com/en/starter/installing/ ; https://node-postgres.com/features/ssl ; https://nodejs.org/api/util.html#utilparseenvcontent
+
+Kết quả kiểm thử theo commit, môi trường và đầu ra các lệnh được lưu tại [docs/verification.txt](docs/verification.txt).

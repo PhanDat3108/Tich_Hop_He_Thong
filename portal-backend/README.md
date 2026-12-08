@@ -54,7 +54,7 @@ Khi breaker Academic mở, tra cứu trả HTTP 503 với `UPSTREAM_UNAVAILABLE`
   - `200`: `{ "status": "ready", "service": "portal-api", "dependencies": { "academic": "ready", "finance": "ready" } }`
   - `503`: trả `status: "degraded"` và trạng thái từng dịch vụ nguồn.
 
-Các probe `/ready` kiểm tra trực tiếp hai nguồn, độc lập với breaker của luồng tra cứu. Vì vậy nguồn có thể đã sẵn sàng trong khi lượt tra cứu vẫn đang chờ hết thời gian tạm ngắt.
+Các probe `/ready` yêu cầu HTTP 200, trạng thái `ready` và đúng tên `academic-api` hoặc `finance-api`. Chúng kiểm tra trực tiếp hai nguồn, độc lập với breaker của luồng tra cứu. Vì vậy nguồn có thể đã sẵn sàng trong khi lượt tra cứu vẫn đang chờ hết thời gian tạm ngắt.
 
 ### 2. Tổng hợp hồ sơ & học phí sinh viên
 
@@ -136,3 +136,5 @@ Import Postman Collection tại `postman/portal-api.postman_collection.json` đ�
 Để kiểm tra TC09 và TC10 trên bộ demo local, khởi động hai API nguồn và hai database bằng cấu hình local của cùng project. Tại `portal-backend/`, chạy `npm run test:db-recovery`. Lệnh này mở Portal trên cổng tạm, **dừng rồi bật lại container `finance-db`** của Compose trong `student-portal-db/` và kiểm tra kết quả trước, trong và sau khi mất kết nối. Chạy riêng khi có thể tạm ngắt Finance DB.
 
 Bài kiểm tra này dùng ngưỡng 2 lần lỗi và thời gian ngắt 2 giây. Nó đếm lượt HTTP thật để kiểm tra Portal bỏ qua Finance khi breaker mở, rồi lấy lại học phí khi Finance phục hồi.
+
+Kết quả unit và integration theo commit, môi trường và đầu ra các lệnh được lưu tại [docs/verification.txt](docs/verification.txt).
